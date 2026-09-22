@@ -55,7 +55,7 @@ const topTags = collectTopTags(posts, BLOG_TAG_CLOUD_LIMIT);
   eagerReveal
   footerBackground="secondary"
 >
-  <Hero layout="centered" size="sm">
+  <Hero layout="centered" size="sm" class="isolate" showHeroHalo>
     <Badge slot="badge" variant="brand" pill>
       <Icon name="book" size="sm" />
       {t('blog.pageBadge', locale, { page, total: totalPages })}
@@ -110,7 +110,6 @@ const topTags = collectTopTags(posts, BLOG_TAG_CLOUD_LIMIT);
 
   <BlogCta
     locale={locale}
-    ctaClass="glitch:hidden"
-    bandSectionClass="hidden glitch:block relative z-10 py-[var(--space-section-md)] bg-background"
+    sectionClass="relative z-10 py-[var(--space-section-md)] bg-background"
   />
 </PageLayout>
