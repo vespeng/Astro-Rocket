@@ -1,0 +1,622 @@
+---
+/**
+ * RocketHero: the hero at the top of Astro Rocket's pages.
+ *
+ * One hero for dark and light mode: it is always dark, in the site's colour.
+ * The `dark` class gives everything inside it the dark-mode colours, also
+ * when the rest of the page is light. In both modes it brings its own dark
+ * ground with Aurora's moving light (its own canvas, drawn by
+ * fx/LightField as in dark mode) and the dots, and ends in a straight edge
+ * with a fine rim.
+ * It looks the same in dark and light mode. Without a graphics chip, and in
+ * Lighthouse, the two glows under the canvas are the light; they stand still,
+ * since repainting them costs a phone without a chip too much.
+ *
+ * Its parts slide up one after another when the page opens (fx/Motion.astro,
+ * with aurora.config.mjs → motion on). Scrolling away, the hero sinks back.
+ *
+ * size 'full' fills the first screen (the homepage); 'page' is lower, for
+ * the other pages. Buttons go in the `actions` slot; anything else, such as
+ * links to the sections of the page, in the default slot.
+ */
+import Icon from '@/components/ui/primitives/Icon/Icon.astro';
+
+interface Props {
+  /** The small pill above the heading. */
+  badge?: string;
+  /** An icon before the pill's text: a Lucide name or a brand mark. The
+   *  icon of what the page is about, as elsewhere on the site. */
+  icon?: string;
+  /** A pulsing light at the start of the pill (the homepage), in place of
+   *  the icon. */
+  pulse?: boolean;
+  /** An icon after the pill's text: a Lucide name or a brand mark such as
+   *  brand-astro. */
+  badgeIcon?: string;
+  /** The heading's lines, one under the other. */
+  lines: string[];
+  /** The last line in a filled block of the site's colour, and the lines
+   *  before it a softer grey, as the key words on deployvelocity.com. */
+  highlight?: boolean;
+  /** The line under the heading. */
+  lead?: string;
+  size?: 'full' | 'page';
+  /** The grid of fine lines over the ground. Off by default, so no page's
+   *  hero has it; on for the band's look. */
+  grid?: boolean;
+  /** Text on the left and the `media` slot (a project's gallery) on the
+   *  right, as Astro Rocket 2.7's project pages. */
+  split?: boolean;
+  /** The heading's id, for the section's aria-labelledby. */
+  id?: string;
+  /** Astro Rocket 2.7's ground: the brand's 600 shade at the top, fading to
+   *  black at the bottom, with a grid of fine lines; no moving light, dots or
+   *  shades. */
+  gradient?: boolean;
+  /** The ground when `gradient` isn't set: 'gradient' (the default), the
+   *  same as the homepage's; 'band', the closing band's look (the site's
+   *  deep colour with two glows and a grid of fine lines); or 'light', the
+   *  near-black ground with the moving light. */
+  ground?: 'gradient' | 'band' | 'light';
+}
+
+const { badge, icon, pulse = false, badgeIcon, lines, lead, size = 'full', id = 'rk-hero-title', split = false, highlight = false, gradient: gradientProp = false, ground = 'gradient', grid: gridProp } = Astro.props;
+const grid = gridProp ?? ground === 'band';
+const gradient = gradientProp || ground === 'gradient';
+// Every page but the homepage: the gradient ends in the site's deep colour,
+// not in black.
+const deep = !gradientProp && ground === 'gradient';
+const band = !gradient && ground === 'band';
+// A one- or two-letter word that starts a sentence ("I", "A") stays on the
+// line of the word after it, so it never hangs alone at the end of a line.
+const leadText = lead?.replace(/([.!?]) (\p{L}{1,2}) /gu, '$1 $2\u00a0');
+let n = 0;
+const words = lines.map((line) => line.split(' ').map((w) => ({ w, i: n++ })));
+---
+
+<section class:list={['rk-hero', 'dark', 'rk-dark-scope', `rk-hero--${size}`, gradient && 'rk-hero--gradient', deep && 'rk-hero--deep', band && 'rk-hero--band']} data-light-rise aria-labelledby={id}>
+  {/* The rim along the hero's bottom edge, so the edge shows on a dark page
+      as it does on a light one. */}
+  <span class="rk-hero__rim" aria-hidden="true"></span>
+  {/* The second pattern, below the dots: a fine grid of lines, seen only in
+      an oval low in the hero, its lines tinted with the site's colour. */}
+  {grid && <span class="rk-hero__grid" aria-hidden="true"></span>}
+  {/* A strip of glass across the bottom of the hero, under the tools: the
+      light and the grid blur behind it. */}
+  <span class="rk-hero__glass" aria-hidden="true"></span>
+  {/* The sides darker: one smooth shade over the light, so the colour
+      shows clearly only in the middle. */}
+  <span class="rk-hero__side" aria-hidden="true"></span>
+  <div class:list={['rk-hero__inner', split && 'rk-hero__inner--split']}>
+    {split ? (
+      <>
+        {/* The split hero of a project page: the text on the left, the
+            gallery (slot "media") on the right; one above the other on a
+            phone. */}
+        <div class="rk-hero__text">
+        {badge && <p class="rk-badge">{pulse ? <span class="rk-badge__pulse" aria-hidden="true" /> : icon && <Icon name={icon} size="sm" class="rk-badge__lead" />}{badge}{badgeIcon && <Icon name={badgeIcon} size="sm" class="rk-badge__icon" />}</p>}
+        <h1 id={id} class="rk-hero__title">
+          {words.map((line, li) => (
+            <span class:list={['rk-hero__line', highlight && (li === words.length - 1 ? 'rk-hero__line--mark' : 'rk-hero__line--soft')]}>
+              <span class="rk-hero__words">
+                {line.map((x) => (
+                  <>
+                    <span class="rk-word" style={`--i:${x.i}`}>{x.w}</span>{' '}
+                  </>
+                ))}
+              </span>
+            </span>
+          ))}
+        </h1>
+        {leadText && <p class="rk-hero__lead">{leadText}</p>}
+        {Astro.slots.has('actions') && (
+          <div class="rk-hero__actions">
+            <slot name="actions" />
+          </div>
+        )}
+        <slot />
+        </div>
+        <div class="rk-hero__media">
+          <slot name="media" />
+        </div>
+      </>
+    ) : (
+      <>
+    {badge && <p class="rk-badge">{pulse ? <span class="rk-badge__pulse" aria-hidden="true" /> : icon && <Icon name={icon} size="sm" class="rk-badge__lead" />}{badge}{badgeIcon && <Icon name={badgeIcon} size="sm" class="rk-badge__icon" />}</p>}
+    <h1 id={id} class="rk-hero__title">
+      {words.map((line, li) => (
+        <span class:list={['rk-hero__line', highlight && (li === words.length - 1 ? 'rk-hero__line--mark' : 'rk-hero__line--soft')]}>
+          <span class="rk-hero__words">
+            {line.map((x) => (
+              <>
+                <span class="rk-word" style={`--i:${x.i}`}>{x.w}</span>{' '}
+              </>
+            ))}
+          </span>
+        </span>
+      ))}
+    </h1>
+    {leadText && <p class="rk-hero__lead">{leadText}</p>}
+    {Astro.slots.has('actions') && (
+      <div class="rk-hero__actions">
+        <slot name="actions" />
+      </div>
+    )}
+    <slot />
+      </>
+    )}
+  </div>
+</section>
+
+<style>
+  .rk-hero {
+    position: relative;
+    display: grid;
+    place-items: center;
+    /* The hero starts under the header (78px) and the announcement bar
+       (--announce-h, 0 without one), so this ends it at the bottom of the
+       window. */
+    min-height: calc(100svh - 78px - var(--announce-h));
+    padding: 72px 24px 120px;
+    text-align: center;
+  }
+  .rk-hero__inner {
+    max-width: 76rem;
+  }
+  /* The hero's own ground, in both modes: dark in the theme colour,
+     reaching up behind the header, two glows that drift slowly upwards, and
+     the dots. */
+  .rk-hero {
+    isolation: isolate;
+  }
+  .rk-hero::before,
+  .rk-hero::after,
+  .rk-hero__light {
+    content: '';
+    position: absolute;
+    inset: calc(-100px - var(--announce-h)) 0 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  /* The rim: a fine line in the site's colour along the bottom edge, with a
+     soft glow under it. The same in both modes. */
+  .rk-hero__rim {
+    position: absolute;
+    inset: calc(-100px - var(--announce-h)) 0 0;
+    z-index: -1;
+    pointer-events: none;
+    box-shadow: 0 18px 40px -24px color-mix(in oklch, var(--brand-500) 70%, transparent);
+  }
+  /* A canvas is a replaced element: give it the box outright. */
+  .rk-hero__light {
+    top: -100px;
+    left: 0;
+    width: 100%;
+    height: calc(100% + 100px);
+  }
+  /* The hero's still ground, after deployvelocity.com's: near-black, with
+     one wide, soft diagonal band of the site's colour. The canvas draws the
+     moving light over it; without a graphics chip (and in Lighthouse) this
+     is the light, and it doesn't move. */
+  .rk-hero::before {
+    background:
+      linear-gradient(
+        160deg,
+        transparent 22%,
+        color-mix(in oklch, var(--brand-700) 26%, transparent) 42%,
+        color-mix(in oklch, var(--brand-500) 22%, transparent) 52%,
+        color-mix(in oklch, var(--brand-700) 22%, transparent) 62%,
+        transparent 80%
+      ),
+      linear-gradient(to bottom, oklch(10% 0.006 var(--rk-hue)), oklch(8% 0.004 var(--rk-hue)));
+  }
+  /* The secondary buttons in the hero are outlines: a light edge on the
+     hero's own colour, a faint white tint on hover. */
+  .rk-hero {
+    --color-secondary: rgb(255 255 255 / 0.1);
+    --color-secondary-hover: rgb(255 255 255 / 0.18);
+    --color-secondary-foreground: #fff;
+    --color-border: rgb(255 255 255 / 0.28);
+    --color-border-strong: rgb(255 255 255 / 0.5);
+  }
+  /* The hero's one light colour, a soft silver with a trace of the site's
+     colour (94% at the top): the heading is it, and the light button, the
+     header's button and the announcement bar's tag are it too, with a soft
+     gradient to 88%, a thin edge and dark text (13.6:1 at the darker end);
+     a step lighter on hover. */
+  .rk-hero :global(.bg-primary) {
+    background-color: oklch(94% 0.012 var(--rk-hue)) !important;
+    border-color: oklch(82% 0.018 var(--rk-hue)) !important;
+    color: oklch(16% 0.03 var(--rk-hue)) !important;
+  }
+  .rk-hero :global(.bg-primary:hover) {
+    background-color: oklch(96.5% 0.01 var(--rk-hue)) !important;
+  }
+  /* The gradient ground (gradient): the brand's 600 at the top, behind the
+     header too, through the 800 into black at the bottom, as Astro Rocket
+     2.7's hero. The other layers stay out of it. */
+  .rk-hero--gradient::before {
+    background: linear-gradient(
+      to bottom,
+      var(--brand-600) 0%,
+      color-mix(in oklch, var(--brand-800) 85%, black) 38%,
+      oklch(11% 0.02 var(--rk-hue)) 72%,
+      oklch(8% 0.004 var(--rk-hue)) 100%
+    );
+  }
+  /* The band ground (ground="band"): the closing band's look,
+     as on the "Let's talk" band at the foot of each page: the site's 900
+     shade, a softer glow of the 600 at the top right and of the 700 at the bottom
+     left, and a grid of fine light lines, strongest towards the right. */
+  .rk-hero--band::before {
+    background:
+      radial-gradient(70% 90% at 88% 8%, color-mix(in oklch, var(--brand-600) 65%, transparent) 0%, transparent 62%),
+      radial-gradient(80% 90% at 6% 100%, var(--brand-700) 0%, transparent 66%),
+      var(--brand-900);
+  }
+  .rk-hero--band .rk-hero__glass,
+  .rk-hero--band .rk-hero__side,
+  .rk-hero--band::after {
+    display: none;
+  }
+  .rk-hero--band .rk-hero__grid {
+    inset: calc(-100px - var(--announce-h)) 0 0;
+    -webkit-mask-image: radial-gradient(75% 85% at 72% 40%, #000 15%, transparent 75%);
+    mask-image: radial-gradient(75% 85% at 72% 40%, #000 15%, transparent 75%);
+  }
+  .rk-hero--band .rk-hero__grid::before {
+    opacity: 1;
+    background: rgb(255 255 255 / 0.07);
+    -webkit-mask-size: 44px 44px;
+    mask-size: 44px 44px;
+  }
+  /* Every page but the homepage: the brand's bright 500 at the top
+     (behind the header too) into its 950 at the foot, so the hero stays in
+     the site's colour all the way down. */
+  .rk-hero--deep::before {
+    background: linear-gradient(to bottom, var(--brand-500) 0%, var(--brand-950) 100%);
+  }
+  /* The homepage (the full-size hero): Astro Rocket 2.7's, the 500 into
+     black at the foot. */
+  .rk-hero--deep.rk-hero--full::before {
+    background: linear-gradient(to bottom, var(--brand-500) 0%, #000 100%);
+  }
+  .rk-hero--gradient .rk-hero__glass,
+  .rk-hero--gradient .rk-hero__side,
+  .rk-hero--gradient::after {
+    display: none;
+  }
+  /* A grid of fine light lines over the gradient, the whole width, from
+     behind the header down, fading out towards the black at the bottom and
+     washed out towards the left and right edges (the two fades multiply). */
+  .rk-hero--gradient .rk-hero__grid {
+    inset: calc(-100px - var(--announce-h)) 0 0;
+    -webkit-mask-image:
+      linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 85%),
+      linear-gradient(to right, rgb(0 0 0 / 0.25) 0%, #000 30%, #000 70%, rgb(0 0 0 / 0.25) 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 85%),
+      linear-gradient(to right, rgb(0 0 0 / 0.25) 0%, #000 30%, #000 70%, rgb(0 0 0 / 0.25) 100%);
+    mask-composite: intersect;
+  }
+  /* On a desktop the grid shows only in the middle: it fades out fully
+     towards the left and right edges. */
+  @media (min-width: 1024px) {
+    .rk-hero--gradient .rk-hero__grid {
+      -webkit-mask-image:
+        linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 85%),
+        linear-gradient(to right, transparent 8%, #000 32%, #000 68%, transparent 92%);
+      mask-image:
+        linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.6) 45%, transparent 85%),
+        linear-gradient(to right, transparent 8%, #000 32%, #000 68%, transparent 92%);
+    }
+  }
+  .rk-hero--gradient .rk-hero__grid::before {
+    opacity: 1;
+    background: rgb(255 255 255 / 0.09);
+    -webkit-mask-size: 48px 48px;
+    mask-size: 48px 48px;
+    -webkit-mask-position: center top;
+    mask-position: center top;
+  }
+  .rk-hero::after {
+    background-image: radial-gradient(circle at center, rgb(255 255 255 / 0.16) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    /* A column in the centre of the hero, as on deployvelocity.com: the
+       dots at the top, flowing down into the grid of lines; the sides stay
+       clear, only the blurred light, like glass. */
+    -webkit-mask-image: radial-gradient(36% 50% at 50% 0%, #000 25%, transparent 100%);
+    mask-image: radial-gradient(36% 50% at 50% 0%, #000 25%, transparent 100%);
+  }
+  /* The grid of lines, after deployvelocity.com's hero: 40px squares, the
+     lines a gradient of the site's colour drawn through a mask of the grid,
+     faded out towards the edges. Decorative and still. */
+  .rk-hero__grid {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    /* The lower part of the centre column, fading out upwards and sideways. */
+    -webkit-mask-image: radial-gradient(34% 62% at 50% 92%, #000 18%, transparent 80%);
+    mask-image: radial-gradient(34% 62% at 50% 92%, #000 18%, transparent 80%);
+  }
+  .rk-hero__grid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0.14;
+    background: linear-gradient(100deg, var(--brand-600) 18%, var(--brand-400) 50%, var(--brand-200) 82%);
+    -webkit-mask-image: linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px);
+    mask-image: linear-gradient(#000 1px, transparent 1px), linear-gradient(90deg, #000 1px, transparent 1px);
+    -webkit-mask-size: 40px 40px;
+    mask-size: 40px 40px;
+  }
+  /* The glass strip: tinted glass rather than frosted, as on
+     deployvelocity.com: a soft dark tint and only a light blur, so the beams
+     behind it stay recognisable; it fades in from above, with no hard edge. */
+  .rk-hero__glass {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 30%;
+    z-index: -1;
+    pointer-events: none;
+    background: oklch(12% 0.012 var(--rk-hue) / 0.42);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
+    mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  }
+  /* The sides, after deployvelocity.com's hero: one smooth shade over the
+     whole hero (and up behind the header, where its ground reaches), dark
+     at the left and right and clear in the middle. A gradient only, no
+     blur: a blurred pane draws a visible edge where it ends. */
+  .rk-hero__side {
+    position: absolute;
+    inset: calc(-100px - var(--announce-h)) 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      oklch(9% 0.006 var(--rk-hue) / 0.7) 0%,
+      oklch(9% 0.006 var(--rk-hue) / 0.35) 18%,
+      transparent 36%,
+      transparent 64%,
+      oklch(9% 0.006 var(--rk-hue) / 0.35) 82%,
+      oklch(9% 0.006 var(--rk-hue) / 0.7) 100%
+    );
+  }
+  .rk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 28px;
+    padding: 7px 16px 7px 12px;
+    border: 1px solid color-mix(in oklch, var(--brand-400) 35%, transparent);
+    border-radius: 999px;
+    /* A solid ground in the brand's 700, so the hero's grid doesn't show
+       through and its grey keeps 4.5:1 at the bright top of the hero. */
+    background: var(--brand-700);
+    font-size: 13px;
+    font-weight: 500;
+    color: oklch(86% 0.018 var(--rk-hue));
+  }
+  /* The pulsing light: a dot in the site's colour with a ring that keeps
+     spreading out and fading. Under reduced motion the dot stays lit and
+     the ring is gone. */
+  .rk-badge__pulse {
+    position: relative;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--brand-400);
+    box-shadow: 0 0 10px var(--brand-400);
+    animation: rk-badge-glow 2s ease-in-out infinite;
+  }
+  .rk-badge__pulse::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--brand-400);
+    animation: rk-badge-pulse 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  @keyframes rk-badge-pulse {
+    0% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    80%,
+    100% {
+      opacity: 0;
+      transform: scale(3.4);
+    }
+  }
+  @keyframes rk-badge-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 6px var(--brand-400);
+    }
+    15% {
+      box-shadow:
+        0 0 14px var(--brand-400),
+        0 0 4px var(--brand-300);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rk-badge__pulse {
+      animation: none;
+    }
+    .rk-badge__pulse::after {
+      display: none;
+    }
+  }
+  .rk-badge__icon {
+    margin-left: -4px;
+  }
+  .rk-badge__lead {
+    color: var(--brand-300);
+  }
+  .rk-hero__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.6rem, 7vw, 5.6rem);
+    font-weight: 700;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    /* The brand's 100, a faint tint of the site's colour rather than white.
+       The hero is dark in both modes; it keeps at least 6.4:1 against the
+       lightest part of the hero behind it. */
+    color: oklch(94% 0.012 var(--rk-hue));
+  }
+  .rk-hero__line {
+    display: block;
+  }
+  .rk-word {
+    display: inline-block;
+  }
+  /* highlight: the lines before the last in a softer grey, and the last in
+     a filled block of the site's colour, its words in white. */
+  .rk-hero__line--soft {
+    color: color-mix(in oklch, var(--color-foreground) 62%, transparent);
+  }
+  .rk-hero__line--mark {
+    margin-top: 0.16em;
+  }
+  /* The block covers the letters, not the font's whole line box: its top and
+     bottom are trimmed, so it never touches the line above. */
+  .rk-hero__line--mark .rk-hero__words {
+    display: inline;
+    padding: 0 0.12em 0 0.1em;
+    border-radius: 0.1em;
+    background: linear-gradient(to bottom, transparent 14%, var(--brand-600) 14%, var(--brand-600) 94%, transparent 94%);
+    color: #fff;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* The block covers the whole last word, its full stop included. */
+  .rk-hero__line--mark .rk-word:last-child {
+    margin-right: 0;
+  }
+  .rk-hero__lead {
+    max-width: 40rem;
+    margin: 28px auto 0;
+    font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+    line-height: 1.6;
+    /* The hero's text steps down in grey: the heading in the silver, this
+       line a softer grey, the tools under the buttons a darker one. The
+       other pages' heroes are lighter at this height, so there the line is
+       a step lighter. Each keeps at least 4.5:1 against the hero behind it,
+       on a desktop and a phone. */
+    color: oklch(80% 0.02 var(--rk-hue));
+    /* No single short word left alone on the last line. */
+    text-wrap: pretty;
+  }
+  .rk-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 40px;
+  }
+  /* From 640px a pair of buttons is one size: two equal columns, each as
+     wide as the wider button. */
+  @media (min-width: 640px) {
+    .rk-hero__actions {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      width: max-content;
+      margin-inline: auto;
+    }
+    .rk-hero__inner--split .rk-hero__actions {
+      margin-inline: 0;
+    }
+  }
+
+  /* Scrolling away: the hero sinks back and blurs while the page comes up. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .rk-hero__inner {
+        /* Longhands: the CSS minifier folds the `animation` shorthand and
+           animation-timeline into one `animation`, which browsers reject. */
+        animation-name: rk-hero-out;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: exit 0% exit 90%;
+      }
+    }
+  }
+  @keyframes rk-hero-out {
+    to {
+      transform: translateY(-8vh) scale(0.9);
+      opacity: 0;
+      filter: blur(8px);
+    }
+  }
+
+  /* The other pages: lower, with a smaller heading. */
+  .rk-hero--page {
+    min-height: 0;
+    padding: 120px 24px 104px;
+  }
+  .rk-hero--page .rk-hero__title {
+    font-size: clamp(2.4rem, 5.5vw, 4.5rem);
+  }
+  /* A laptop's browser window, wide but not tall (up to about 900px
+     high): the homepage's hero then fills the window and its pill sits
+     higher, 72px under the header at 800px high and lower. The other
+     pages' pill follows it to the same height, so it doesn't jump between
+     pages. From about 910px high both are at 120px, as before. Half the
+     announcement bar's height comes off, as the homepage's hero is that
+     much shorter and its content centred. */
+  @media (min-width: 1024px) {
+    .rk-hero--page {
+      padding-top: clamp(72px, calc(50vh - 329px - var(--announce-h) / 2), 120px);
+    }
+  }
+  /* On a phone held upright the heading wraps onto three to five lines;
+     the desktop's tight leading would press them together, so they get
+     more room there. */
+  @media (max-width: 639px) {
+    .rk-hero__title {
+      line-height: 1.1;
+    }
+    /* On a phone held upright the pill sits as far below the header as on
+       the homepage: the same 72px at the top as the full hero. */
+    .rk-hero--page {
+      padding-top: 72px;
+    }
+  }
+
+  /* Split: the text left, the gallery right, from 1024px; below that, one
+     above the other. */
+  .rk-hero__inner--split {
+    display: grid;
+    gap: 48px;
+    width: 100%;
+    max-width: 72rem;
+    text-align: left;
+  }
+  .rk-hero--page .rk-hero__lead {
+    color: oklch(86% 0.018 var(--rk-hue));
+  }
+  .rk-hero__inner--split .rk-hero__lead {
+    margin-inline: 0;
+  }
+  .rk-hero__inner--split .rk-hero__actions {
+    justify-content: flex-start;
+  }
+  .rk-hero__inner--split .rk-hero__title {
+    font-size: clamp(2.4rem, 5vw, 4rem);
+  }
+  @media (min-width: 1024px) {
+    .rk-hero__inner--split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+      align-items: center;
+      gap: 56px;
+    }
+  }
+</style>

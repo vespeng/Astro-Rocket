@@ -56,10 +56,17 @@ export function buildFaviconSvg(
   letter: string,
   bgColor: string,
   fgColor = '#ffffff',
-  size = 48
+  size = 48,
+  bgColorTo?: string
 ): string {
   const rx = (size * CORNER_RADIUS).toFixed(2);
-  const rect = `<rect width="${size}" height="${size}" rx="${rx}" fill="${bgColor}"/>`;
+  // Astro Rocket: with a second colour the square runs from one to the
+  // other, top left to bottom right, as the logo badge in the header does.
+  const fill = bgColorTo ? 'url(#g)' : bgColor;
+  const defs = bgColorTo
+    ? `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bgColor}"/><stop offset="1" stop-color="${bgColorTo}"/></linearGradient></defs>`
+    : '';
+  const rect = `${defs}<rect width="${size}" height="${size}" rx="${rx}" fill="${fill}"/>`;
 
   const font = getFont();
   const codePoint = letter.codePointAt(0);
@@ -90,6 +97,36 @@ export function buildFaviconSvg(
 
   const path = `<path transform="${matrix}" d="${glyph.path.toSVG()}" fill="${fgColor}"/>`;
   return wrapSvg(size, rect + path);
+}
+
+/**
+ * Astro Rocket: the badge with a Lucide icon instead of a letter (the rocket,
+ * while the site still has the theme's own name). `nodes` is the icon's
+ * drawing from the `lucide` package (24 by 24, stroked), centred in the
+ * square at the size the letter would have.
+ */
+export function buildFaviconIconSvg(
+  nodes: [string, Record<string, string | number>][],
+  bgColor: string,
+  fgColor = '#ffffff',
+  size = 48,
+  bgColorTo?: string
+): string {
+  const rx = (size * CORNER_RADIUS).toFixed(2);
+  const fill = bgColorTo ? 'url(#g)' : bgColor;
+  const defs = bgColorTo
+    ? `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bgColor}"/><stop offset="1" stop-color="${bgColorTo}"/></linearGradient></defs>`
+    : '';
+  const rect = `${defs}<rect width="${size}" height="${size}" rx="${rx}" fill="${fill}"/>`;
+  const scale = (size * GLYPH_FILL) / 24;
+  const offset = (size - 24 * scale) / 2;
+  const parts = nodes
+    .map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`)
+    .join('');
+  const icon =
+    `<g transform="translate(${offset} ${offset}) scale(${scale})" fill="none" stroke="${fgColor}" ` +
+    `stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${parts}</g>`;
+  return wrapSvg(size, rect + icon);
 }
 
 function wrapSvg(size: number, inner: string): string {

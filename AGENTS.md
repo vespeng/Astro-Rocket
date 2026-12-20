@@ -1,145 +1,83 @@
-# Working in this codebase
+# Agent Guide
 
-Astro Rocket is a starter theme. You are almost certainly here to help someone
-build **their** website on top of it, not to develop the theme itself. This file
-tells you where everything lives and which conventions to follow, so you can
-make changes that fit rather than changes that merely work.
+Instructions for AI coding agents (Claude Code, Codex, Cursor, etc.) working in this project.
 
-## The shape of the project
+This project is Astro Rocket, a theme by Hans Martens: a ready-made website for a freelance web designer or developer. It's built on Astro Aurora, a theme by the same author, which is built on [Velocity](https://github.com/southwellmedia/velocity) by Southwell Media. The theme's demo is at [astrorocket.dev](https://astrorocket.dev), its docs at [astrorocket.dev/docs](https://astrorocket.dev/docs/) and its code at [github.com/hansmartensdev/Astro-Rocket](https://github.com/hansmartensdev/Astro-Rocket). Read and follow @.agents/rules.md before changing code: Velocity's rules apply here too.
 
-```
-src/config/          Site settings — start here for almost any request
-src/content/         The site's content (Markdown/MDX/JSON collections)
-src/i18n/            All user-facing interface text, per language
-src/components/      44 components, grouped by purpose
-src/pages/           Routes; a file here is a URL
-src/layouts/         Page shells the routes render into
-src/lib/             Helpers for blog, projects, tags, SEO, themes
-src/styles/          Design tokens and the eight colour themes
-component-registry.json   Machine-readable catalogue of every component
-```
+Don't run `create-velocity-astro upgrade` on this project: it would replace files the theme has changed.
 
-**Read `component-registry.json` first.** It lists every component with its
-category, purpose and props. It is the fastest way to find out whether the
-thing you are about to build already exists — it usually does.
+Step-by-step skills for common tasks are in `.agents/skills/`: `start-site` (set up or rebuild the whole site from a brief), `add-page`, `add-component`, `add-content`, `add-locale`, `connect-forms` and `rebrand`. If your tool doesn't load skills automatically, read the matching `SKILL.md` before starting the task.
 
-It is also the only source for the component count. Every number in the
-README and in the site copy is derived from it, and
-`src/__tests__/component-count.test.ts` fails if they drift apart. The figure
-used to be 57, taken from another theme's documentation; nothing checked it,
-so it survived in six places while the showcase page's own badge said 50+.
-Do not write a component count you have not counted from this file.
+## Project notes
 
-## Where to make a change
+### What the site is
 
-| The request | The file |
-|---|---|
-| Site name, logo, social links, contact details | `src/config/site.config.ts` |
-| Navigation menus | `src/config/nav.config.ts` |
-| Languages | `src/config/i18n.config.ts` |
-| Cookie-consent behaviour | `src/config/consent.config.ts` |
-| Any interface text, including `aria-label`, `alt`, `placeholder` and `title` | `src/i18n/en.json` (and other locales) |
-| A blog post | a new `.mdx` file in `src/content/blog/<locale>/` |
-| A project | a new `.mdx` file in `src/content/projects/<locale>/` |
-| Colours | `src/styles/themes/*.css` — eight themes, tokens only |
+- Astro Rocket is one person's website: a homepage, Services, Projects with a page per project, a blog, About, Contact, a privacy page, search and a newsletter confirmation page. The user puts their own name in `site.config.ts` and their own words, projects and posts in place of the demo's.
+- The demo's content is made up, and all of it is to be replaced with the user's own facts: the demo's name, "Astro Rocket" (`name` and `branding.logo.alt` in `site.config.ts`, the first line of the hero on the homepage and About); the demo's author, "Alex Morgan", and its email and social links (`site.config.ts`); the demo's facts about the freelancer (years of experience, Amsterdam, the services, the care plan, the figures on the homepage and About, all in `src/i18n/translations/<language>.ts`); the demo's testimonials (`portfolio.quotes`); the demo's projects in `src/content/projects/en/`, which are placeholder write-ups for "Your Client Name"; the demo's posts in `src/content/blog/en/`, which are about the theme itself; Velocity's sample author and FAQ in `src/content/authors/` and `src/content/faqs/`; and the demo's old addresses in `src/config/redirects.mjs`. Never fill a gap with an invented fact: use a `[[placeholder: …]]` and list it.
+- The docs at `/docs/`, the components page and the announcement bar are for the theme's demo: they describe the theme and link to its repository. On the user's site turn them off (`docs: false`, `showcase: false`, `announcement.show: false` in `src/config/aurora.config.mjs`) unless the user wants them.
+- The `start-site` skill makes the site the user's own: it asks for the facts, writes the brief in `.agents/site.md`, replaces the demo's content and checks the result.
+- The site speaks as one person and states plain facts about their work; write the user's copy the same way unless the brief says otherwise.
 
-**Page copy is not in the page files.** Text lives in `src/i18n/en.json` and is
-read through `t()`. Editing a heading usually means editing JSON, not `.astro`.
-If a page appears to have hard-coded text, check the locale file first.
+### Settings
 
-## Before a feature goes in
+- The theme's switches are in `src/config/aurora.config.mjs`: `language`, `color`, `projects`, `docs`, `motion`, `newsletter`, `readingProgress`, `backToTop`, `comments`, `showcase` and `announcement`. Each is explained in the file. It's plain JavaScript because `astro.config.mjs` reads it through `nav.config.ts`, so it has to stay plain JavaScript.
+- A setting that turns a page off removes its route from `routes` in `nav.config.ts`, its menu and footer links, and its pages build nothing (`getStaticPaths` returns `[]`). Follow the same pattern for a new switch, and never call `localizeRoute` for a route that may be off without checking the setting first.
 
-**Two questions, before the merge and not after.** Does a general user of this
-theme need it? Does the theme need it? A working contribution answers neither,
-and a feature merged on the strength of working code arrives with a
-maintenance surface nobody agreed to carry.
+### Colour, logo and favicon
 
-Answering no is not a rejection of the contributor. It is cheaper for everyone
-than a feature the theme carries and nobody maintains.
+- The theme has one colour: `color` is `'blue'` (hue 255). Every shade of the site's colour comes from the scale and `--rk-hue` in `src/styles/theme.css`; don't write a hue into a component. `BaseLayout` puts it on `<html data-color>`. There's no colour switch for visitors, and no colour is kept in the browser. The `violet` cover tone (`tone`, `src/lib/post-tone.ts`) is the site's colour on the drawn covers, whatever the colour is.
+- `src/config/colors.mjs` holds the 500, 600, 700 and 800 shades of the colour as hex, for what can't read CSS: the browser's `theme-color` and the share images (the 600), and the favicon, which goes from the 500 to the 700 like the logo's badge. Change them with the scale in `theme.css`. The `rebrand` skill walks through a new colour.
+- With `branding.logo.letter: true` in `site.config.ts`, the logo is the first letter of `name` in a badge (`src/components/site/Monogram.astro`), and `integrations/favicon.mjs` writes `favicon.svg` with the same letter and colour when the site builds. While `name` is still the theme's own, "Astro Rocket", the badge and the favicon show Lucide's rocket instead of the letter (`src/config/brand-mark.mjs`). With `false`, the logo is the user's SVG files in `src/assets/branding/` and the favicon is their own `public/favicon.svg`, which the build leaves alone.
 
-## Conventions worth keeping
+### Languages
 
-- **Use existing components.** Check the registry before writing a new one.
-  Components share one design language; a bespoke element breaks it.
-- **Use the design tokens.** Colours come from CSS custom properties defined in
-  `src/styles/`. Never hard-code a hex value — it will not follow the colour
-  theme, and it will fail the contrast checks.
-- **Every locale file stays in step.** Adding a key to `en.json` means adding it
-  to every other locale, or that language falls back mid-page.
-- **Motion respects `prefers-reduced-motion`.** Anything animated must stop for
-  visitors who ask it to.
-- **Images go through `astro:assets`.** Use the `<Image>` component so sizes and
-  formats are generated at build time.
-- **Zero JavaScript unless it earns its place.** Astro ships none by default;
-  reach for a `<script>` only when the interaction genuinely needs one.
+- A site has one language, `aurora.language` (`'en'`, `'es'`, `'fr'` or `'nl'`); `src/i18n/locales.mjs` reads it. The words are in `src/i18n/translations/<language>.ts`, and the privacy page's text in `src/i18n/privacy/<language>.astro`. A new key goes in all four files (en, es, fr, nl); `nl.ts` also carries the strings of Velocity's `ui.ts`, which only translates en, es and fr.
+- The site speaks as one person: "Get in touch", "See my work", never "we" or "us", in every language.
+- A site's pages are built at the English paths (`/services/`, `/about/`) in every language: `nav.config.ts` drops the site's own language from each route's `slugs`, so the menu never links to a translated address that isn't built. The slugs apply only with several languages listed in `locales.mjs`; the `add-locale` skill covers that and a fifth language.
+- Posts and projects are read from the folder for the language (`src/content/blog/<language>/`, `src/content/projects/<language>/`). The demo's content is English only, so a site in another language starts with an empty blog and projects page.
 
-## Commit messages
+### Pages
 
-This repository is public. Its history is read by people deciding whether to
-trust the theme, so a commit message is part of the product.
+- `src/views/PortfolioHomeView.astro` is the homepage; its copy is under `portfolio`. Services, About, Contact, Privacy and the newsletter confirmation are views too, with their copy under `servicesPage`, `about`, `contact`, `privacy` and `newsletterPage`. Pages use `LandingLayout`.
+- Every page opens with `RocketHero` (`src/components/site/RocketHero.astro`): the same hero in the site's colour in light and dark mode, with a fine rim along its straight bottom edge. Every page's is a gradient (`ground`, 'gradient' by default): the brand's bright 500 at the top, behind the header too, into its 950 at the foot, so it stays in the site's colour all the way down; the homepage's (size 'full') runs into black at the foot instead. No page's hero has a grid of lines over it (`grid` on `RocketHero`, off by default, adds it; the band's look has it). `gradient` on its own fades into black instead. `ground="band"` gives a deep panel instead (the brand's 900 with two glows and a grid), and `ground="light"` the near-black ground with its still glows. Its first line on the homepage and About is `siteConfig.name`. The homepage hero (size 'full') has the same gradient from top to bottom on every screen; on an upright tablet it's only as tall as its content (`RocketHero`'s global styles).
+- The pill (and the heading under it) sits at the same height on every page on a laptop: in a browser window of about 1536 × 730, the homepage's hero fills the window and its pill sits 72px under the header (198px from the top of the page with the announcement bar, 150 without). From 1024px wide, the other pages' hero takes `padding-top: clamp(72px, calc(50vh - 329px - var(--announce-h) / 2), 120px)` (`.rk-hero--page` in `RocketHero`), so its pill follows the homepage's on windows up to about 910px high. On taller windows the other pages stay at 120px and the homepage's pill sits lower; phones are unchanged. If the hero's padding, the header's height or the homepage hero's content changes, measure the pill's top on the homepage and the other pages at 1536 × 730, 1536 × 860 and 1440 × 900 again and adjust the numbers.
+- A blog post has no hero: it's built by `src/layouts/BlogLayout.astro`, with the breadcrumbs and the cover at the top, then the category, date and reading time, the title on the left, the description and the author, on the page's own background.
+- Below the hero, a page is built only from the shared parts: `Section` (`tone` 'default' or 'secondary'; sections take turns, starting with 'secondary'), `SectionHead` (centred pill, heading and line), `ProofTile` and Velocity's `Card` with `data-spot`, all in `src/components/site/` except `Card`. One width: `max-w-6xl`. Don't give a page its own section styles, widths or cards; dark and light mode stay the same layout.
+- The second background, `--rk-alt` in `theme.css`, is a quiet solid shade with a hint of the site's colour, so the sections take turns (the zebra) in both modes. Nothing moves or glows behind the page or the sections. In dark mode the page's own background (the other half of the zebra, and the ground under posts and projects) is a dark blue-grey (`--background`, L 17%, in `theme.css`), not near-black. Cards (`data-spot`) have an edge in the site's colour, so they stand out from the zebra; in both modes a card is the other of the two backgrounds from what's behind it: `--rk-alt` on the page's own background, the page's `--background` in a 'secondary' section, and turned again for a card inside a card; solid, not glass (`theme.css`). The "On this page" box and the docs' "All docs pages" panel follow it too. A post's card ends in "Read the post" and a project's in "View the project" (`blogPage.readMore`, `projectsPage.readMore`), with an arrow; the whole card stays one link.
+- The hero's words step down in grey from the heading, never in the site's colour: the heading in the hero's silver (`oklch(94% 0.012 var(--rk-hue))`), the pill's words and the other pages' line under the heading at 86%, the homepage's line at 80% and the ticker at 68% (`RocketHero`, `Ticker`). The pill (`.rk-badge`) and the blog's and projects' tags in the hero (`.bl-tag`, `.pj-tag`) are solid in the brand's 700; the chosen tag's words are the silver. All of it keeps 4.5:1 on a desktop, a laptop and a phone; measure again if you change the hero.
+- Buttons: the primary is solid (wherever the ground is dark, in the hero, the header, the closing band and every primary button in dark mode, the hero's one light colour, a soft silver with a trace of the site's colour, flat, with a thin edge and dark text, `theme.css`; the hero's heading and the announcement bar's tag are the same silver; on a light page the brand's 600) and has a transparent 1px border, so it's exactly the size of the secondary, which is an outline on a transparent ground (`button.variants.ts`). Outline buttons on the page have an edge in the site's colour in both modes, as the cards, and in light mode their text in the brand's 700 (`theme.css`); wherever the ground is dark (the hero, the closing band, dark mode) their text and icon are the hero's silver, and in the hero and the closing band their edge is light.
+- A project's page is built as a blog post (`src/views/ProjectView.astro`): no hero, on the page's own background, so the screenshots never sit on the site's colour. The breadcrumbs, then the `gallery` (`ProjectCarousel`, pictures and videos) where a post has its cover (without a gallery, the `hero` or `cover` picture, or the drawn cover), then the category · year, the title, the description, the facts and the buttons to the site and the code (a solid one and an outline, `post-buttons` in `theme.css`), then the text with its table of contents.
+- The blog and the projects each use one catch-all page (`src/pages/blog/[...slug].astro`, `src/pages/projects/[...slug].astro`) for the list in pages of twelve, the tag pages and the single entry; `getBlogPaths` and `getProjectsPaths` in `src/lib/` build the paths.
+- The docs are the `docs` collection (`src/config/collections.ts`): one Markdown file per page in `src/content/docs/`, English only, listed by `group` and `order` (`src/lib/docs.ts`); `index` is /docs/. `src/views/DocsView.astro` draws them with RocketHero and a Section. They're linked from the footer and the announcement bar, not the header's menu. They describe the theme, so if the site keeps them, check every claim in them against the code, and update the page when you change what it describes.
+- `/components` is `src/pages/components/[...slug].astro`: each component in a `Specimen`, whose name, description and code come from `component-registry.json`, then the page sections. The groups are in `src/lib/showcase.ts`.
+- Under a post, beside the way back to the blog, are Velocity's share buttons (`src/components/blog/ShareButtons.astro`): X, LinkedIn and copy the link. They store nothing.
+- Old addresses go in `src/config/redirects.mjs`, as `'/old/': '/new/'`; `tests/e2e/redirects.spec.ts` checks each one.
 
-- **Describe the change and why the design is what it is.** A maintainer
-  reading this in a year needs the reasoning behind a decision, not an account
-  of how it was reached.
-- **Never narrate the process.** No first-person account of what was tried,
-  what was missed, or what was learned. "The gate is scoped to the demo
-  deployment" belongs here; "I only tested two states" does not.
-- **Assistant trailers stay.** A commit written with an assistant ends with a
-  `Co-Authored-By` line naming it and a `Claude-Session` link to the session
-  that produced it. The tooling adds both and they are kept, so the authorship
-  recorded on a commit matches who wrote it. This file asked for them to be
-  stripped until 2026-09-05, while 218 commits on `main` carried them; the rule
-  now says what the history does.
-- **Present tense, describing the code after the change.** "Scope demo content
-  to the demo deployment", not "Fixed the demo leaking".
-- **The subject names the change; it does not argue for it.** "Rewrite the
-  README overview", not "Say what Astro Rocket is before saying what is inside
-  it". No comparisons, no "not X but Y", no reasoning in the title — that is
-  what the body is for. Somebody scanning the history wants to know what each
-  commit did.
-- **Keep the subject line to 72 characters, and prefer 50.** GitHub builds a
-  pull request's title from the subject and cuts it at that length, moving what
-  is left into the description — so an over-long subject opens the pull request
-  with a fragment like "…arsing". The body is where detail belongs; it has no
-  limit.
+### Forms
 
-## Checks
+- Form fields (Velocity's Input, Textarea and Select) have the cards' edge in the site's colour in both modes, so they show in dark mode too: in dark mode a field takes the other of the two backgrounds from what's behind it (its section, or the card it's in), as a card does; in light mode it's white (`src/styles/theme.css`, matched by the fields' own `bg-background border-border`).
+- The contact form and the newsletter are Astro Actions in `src/actions/index.ts`. With `RESEND_API_KEY` they send through Resend (`src/lib/resend.ts`); with an endpoint set they forward JSON there; with neither, production refuses the submission. Keep the refusal: a form that drops a message without saying so is worse than one that shows an error. The `connect-forms` skill sets delivery up.
+- The newsletter signup sits under each blog post (`NewsletterSignup` in `src/components/blog/`, `newsletter` in the settings), not on every page. It's double opt-in: the signup mails a signed link, and `src/pages/api/newsletter.ts` adds the address to Resend only after the click. Keep it double opt-in, and keep `src/i18n/privacy/` in step with what the site does with personal data.
+- `src/lib/rate-limit.ts` allows five submissions a minute per address, per server instance.
 
-- **A check is not finished until it has failed once on purpose.** Write it,
-  run it against the broken state it exists to catch, watch it go red, then fix
-  the code and watch it go green. A check only ever run against working code is
-  an assumption with a green tick on it.
-- **Verify the path that fails, not only the path that works.** A container CI
-  job whose readiness loop ended in `sleep` passed while the container was
-  dead, and an export service with no `SITE_URL` argument shipped localhost
-  canonical tags with both build-time guards silent. Both were tested only in
-  the state where everything works.
+### The light and the animations
 
-## Commands
+- The theme's effects are in `src/components/fx/`: the page's plain background (`LightField`), the pointer light on cards (`Spotlight`, elements with `data-spot`), the `Ticker`, the `ProjectCover`, the post's table of contents (`PostToc`), `CountUp`, the `AnnounceBar`, `ClosingBand`, `ClosingCta` and `Motion`. Each explains itself at the top of its file.
+- There are no lines between the parts of a page: the hero, the sections, the closing band and the footer each have their own background, and the change of background is the border (the zebra). The closing part (`ClosingCta`) takes its turn too: the second background after a section in the page's own colour (or a post's or project's text), the page's own colour after one in the second background (`ClosingCta`'s styles). The divider above the footer's copyright is the one line.
+- `LightField` is only the page's plain background: nothing moves or glows behind the page or the sections, which keeps the page calm and the text's contrast the same everywhere. The header is a glass capsule at rest and on scroll (`SiteHeader`). Neither the header's capsule nor the bar's has a visible edge (a transparent 1px border): even a faint one shows as a coloured line along their top over the hero.
+- The footer is dark in both modes: a step darker than dark mode's page (L 13% against 17%), so it never runs into the part above it, with the dark mode's text, so it's one footer whatever the visitor picks (`dark rk-dark-scope` on `rk-footer` in `src/components/site/SiteFooter.astro`).
+- The hero, the covers and the closing band all start at the brand's bright 500. The closing band (`ClosingCta`) is a rounded card inset on the page, centred: its eyebrow (white on a dark see-through pill, so it keeps 4.5:1 on the band's lightest part), heading, line and buttons. Its ground (`ClosingBand`) is the brand's 500 into its 900, top to bottom (the 500 starts at -16%, so the line under the heading keeps 4.5:1), with a grid of white lines 60px apart that fades out towards the edges; in light mode a deep shadow lifts the card off the page, in dark mode it has none. The covers `ProjectCover` draws are the brand's 500 (with 14% of the 900) into the 900, or the post's tone in the same steps, with the same grid (on a card sixteen columns of square cells at every size; on the large cover at the top of a post or a project, `grid`, 60px apart) and four corner marks, the same in light and dark mode. If you change any of these, measure the text on them again, on a desktop and a phone.
+- On every button or link, a right arrow (`arrow-right`, as a direct child) slides 3px to the right on hover or focus, as the announcement bar's (the end of `theme.css`; `Icon` puts the name on its svg as `data-icon`).
+- `Motion` (`motion` in the settings) slides the hero's parts up one after another, drops the header in when a visitor arrives (not when moving between the site's pages: `nav-within`, set by the layout's theme script from the referrer), and reveals every piece below the hero as it scrolls into view: each piece of `.prose`, each card and tile, and every other part of a section, which the script marks itself. Each piece waits for itself (a card further down a list doesn't play when the first one does), and pieces that come in together follow one another 100ms apart. They're hidden from the first paint (`rv-wait`, set by `src/layouts/theme-script.js`), only the top three-quarters of the screen count as the first screen, and what's there fades in and rises 250ms after load, 80ms apart, so no card is drawn in place and then pulled down to rise. A card moves as one: its title never animates on its own (`data-reveal`, `data-reveal-children`, `data-no-reveal`). Rows of tags (the blog's and the projects' heroes, the search page's topics, the tags under a post) stay still (`data-no-reveal`). Under reduced motion it hides nothing, and a jump to an anchor shows the section at once; a change to `Motion` must keep both.
+- Moving between pages, the old page goes at once and the new one shows straight away with its own rise, as on a first visit (the `::view-transition-*` rules at the end of `theme.css`); the view transition (`@view-transition` in `global.css`) stays on, so the browser keeps the old page on screen until the new one is ready. There's no cross-fade: with one, a dark page (the closing band, the footer, the open phone menu) fades into the bright hero while the new hero's heading already stands on top of the old page, which reads as a flash, and on a post or a project Safari draws it as a jump.
 
-```bash
-pnpm dev          # development server
-pnpm build        # production build — run before declaring work finished
-pnpm check        # astro check, TypeScript, ESLint and Prettier
-pnpm test         # Vitest unit tests
-pnpm fix          # apply ESLint and Prettier fixes
-```
+### The header and the announcement bar
 
-`pnpm build` is the real test. It runs `astro check`, the content-collection
-schemas and the link validation, and it fails on problems a dev server hides.
+- The announcement bar is on in the demo (`announcement.show: true`), and the homepage hero's proportions are set with it in place. It's a capsule above the floating header, in the header's own dark glass (`AnnounceBar`), with the hero's colour running behind both: the hero's grounds reach up behind the header and the bar (`calc(-100px - var(--announce-h))`). On a page without a hero, in light mode, the capsule is the brand's 700. The homepage's hero reaches at least the bottom of the window (`min-height: calc(100svh - 78px - var(--announce-h))`). Its words are under `announcement` in the translations; an announcement mustn't link to a page that's turned off.
+- The bar's capsule and the floating header are one sticky block: the bar scrolls away with the page, and the block sticks once the header reaches the top (`top` is minus the bar's height, `--announce-h`, which a ResizeObserver measures). The browser moves both, so they stay joined; don't move the header with a script, which lags on a phone.
+- At the top of the page the header has no background at all; its capsule comes in as soon as the page scrolls. Over the hero it is dark in both modes (`dark rk-dark-scope`); in light mode it turns light once the hero has scrolled away under it. SiteHeader's script only toggles these classes. On a page with a hero the header is drawn with them from the start (`hero` on `SiteHeader`, which `LandingLayout` passes, `hero={false}` for a page without one), so in light mode it never shows its grey glass before the script runs; once a link to another page is clicked the script leaves the header's colours as they are, so closing the phone menu doesn't fade it grey on the way out.
+- The header shows its menu from 1024px (`breakpoint: 'lg'` in `headerConfig`), with Home first. Its search icon opens `/search/` (Pagefind); its GitHub icon is the GitHub link in `siteConfig.socialLinks`, and without one there's no icon.
 
-## Things that are easy to get wrong
+### Post covers
 
-- **Content collections are schema-checked.** Frontmatter that does not match
-  `src/content.config.ts` fails the build. Read the schema before adding fields.
-- **Drafts are filtered in production only.** `draft: true` still renders in
-  `pnpm dev`, so verify with a build.
-- **A draft is unreachable.** Linking to a drafted post or project produces a
-  404 in production. Check inbound links before drafting something.
-- **The theme supports multiple languages.** Locale-prefixed routes are
-  generated automatically; do not create `src/pages/<locale>/` files by hand.
-
-## Before you finish
-
-Run `pnpm build`. Then confirm what you changed is actually visible on the page
-you changed it on — not merely that the command exited without an error.
+- `ProjectCover` draws a post's cover from its `cover` word and `icon` (a Lucide name or a brand mark such as `brand-astro`); without an `icon` the category's comes from `src/lib/post-tone.ts`. Product posts are in the site's colour, engineering emerald, writing magenta. A project's cover is drawn the same way, from its title and `icon`; without an `icon` its category's comes from `projectIcon` in `src/lib/projects.ts`. The icon and the word scale with the cover's width (container query units).

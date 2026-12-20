@@ -1,10 +1,11 @@
 /**
- * Shared types for project gallery slides.
+ * A project's gallery (`gallery` in a project's frontmatter), shown in the
+ * project page's split hero by ProjectCarousel, as in Astro Rocket 2.7.
  *
- * A slide is either an image or a self-hosted video. Video slides require a
- * poster image so the carousel can render a real frame without downloading a
- * single video byte (`preload="none"` everywhere) — this is what keeps video
- * slides Lighthouse-neutral.
+ * A slide is a picture, or a self-hosted video with a poster picture. The
+ * poster is the slide's picture until the visitor presses play: the video
+ * loads nothing before then (`preload="none"`), so a video costs the page no
+ * Lighthouse points.
  */
 import type { ImageMetadata } from 'astro';
 
@@ -14,9 +15,9 @@ export interface GalleryImageSlide {
 }
 
 export interface GalleryVideoSlide {
-  /** Root-relative path to a video file in `public/`, e.g. `/videos/demo.mp4`. */
+  /** A path to a video in `public/`, such as `/videos/demo.mp4`. */
   video: string;
-  /** Poster frame shown before playback — required, it doubles as the slide's visual. */
+  /** The picture shown before playback. */
   poster: ImageMetadata;
   alt: string;
 }

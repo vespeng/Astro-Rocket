@@ -1,0 +1,33 @@
+---
+/**
+ * LightField
+ *
+ * The page's plain background behind everything, in the theme's colour
+ * (--background). It used to carry a moving light, then a still glow and a
+ * dot pattern; they're gone, so the page is calm: the zebra of the sections
+ * (Section, --rk-alt) gives it its rhythm.
+ *
+ * Put it once in a layout, before the page's content. Sections that should
+ * show the page's background have none of their own (see `.fx-clear`).
+ */
+---
+
+<div class="fx-light" aria-hidden="true"></div>
+
+<style is:global>
+  .fx-light {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--background);
+  }
+  html:has(.fx-light) {
+    background-color: var(--background);
+  }
+  html:has(.fx-light) body,
+  html:has(.fx-light) #main-content > section.bg-background,
+  .fx-clear {
+    background-color: transparent !important;
+  }
+</style>

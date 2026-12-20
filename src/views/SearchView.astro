@@ -1,0 +1,335 @@
+---
+/**
+ * Site search powered by Pagefind.
+ *
+ * The index is generated after `astro build` by integrations/pagefind.mjs and
+ * served statically from /pagefind/. Nothing is sent to a search server, and
+ * the ~10 KB client only downloads index chunks that match the query.
+ *
+ * Pages opt in with `data-pagefind-body` (PageLayout and BlogLayout do this).
+ * Pagefind builds one index per <html lang>, so each locale searches its own pages.
+ *
+ * Rendered by src/pages/search.astro and src/pages/[lang]/[...search].astro.
+ */
+import LandingLayout from '@/layouts/LandingLayout.astro';
+import RocketHero from '@/components/site/RocketHero.astro';
+import Section from '@/components/site/Section.astro';
+import SectionHead from '@/components/site/SectionHead.astro';
+import SearchInput from '@/components/patterns/SearchInput.astro';
+import Button from '@/components/ui/form/Button/Button.astro';
+import { aurora } from '@/config/aurora.config.mjs';
+import { getPosts, getPostTags, getPostTagUrl } from '@/lib/blog';
+import { getProjects, getProjectTags, getTagUrl } from '@/lib/projects';
+import { localizeRoute, useTranslations, type Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+
+// Before anything is typed the page offers its own way in: the topics of
+// the posts and projects (the pages are in the menu and the footer, the
+// posts and projects on the homepage and their own pages). All of it
+// comes from the content and the menu, so there's nothing to write by hand.
+const posts = await getPosts(locale);
+const projects = aurora.projects ? await getProjects(locale) : [];
+const byCount = <T extends { count: number }>(list: T[]) => [...list].sort((a, b) => b.count - a.count).slice(0, 12);
+const postTags = byCount(getPostTags(posts));
+const projectTags = byCount(getProjectTags(projects));
+
+// What a result is, from the start of its address: a post, a project or a page.
+const blogPath = localizeRoute('blog', locale);
+const projectsPath = aurora.projects ? localizeRoute('projects', locale) : '';
+
+const messages = JSON.stringify({
+  typePost: t('search.typePost'),
+  typeProject: t('search.typeProject'),
+  typePage: t('search.typePage'),
+  blogPath,
+  projectsPath,
+  resultOne: t('search.resultOne'),
+  resultMany: t('search.resultMany'),
+  noResults: t('search.noResults'),
+  unavailable: t('search.unavailable'),
+});
+
+// Pagefind runs its search engine as WebAssembly. Allow WASM compilation on
+// this page only — every other page keeps a stricter script-src.
+Astro.csp?.insertScriptResource("'wasm-unsafe-eval'");
+---
+
+<LandingLayout title={t('search.title')} description={t('search.description')} noindex>
+  <RocketHero size="page" id="search-title" lines={[t('search.title')]}>
+    <form id="search-form" role="search" class="mx-auto mt-8 max-w-2xl" action={localizeRoute('search', locale)} method="get" data-messages={messages}>
+      <label for="search-query" class="sr-only">{t('search.label')}</label>
+      <SearchInput id="search-query" name="q" placeholder={t('search.placeholder')} size="lg" autocomplete="off" />
+    </form>
+  </RocketHero>
+  {/* The results, while something is typed: a filter row and a card per
+      result, with what it is (post, project or page). Hidden until then.
+      When nothing is found it says so, and the topics show below. */}
+  <Section tone="secondary" id="search-results-section" hidden>
+    <div class="flex flex-col gap-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <p id="search-status" class="text-sm text-foreground-muted" aria-live="polite"></p>
+        <div class="flex flex-wrap gap-2" role="group" aria-label={t('search.filterLabel')} id="search-filters">
+          <Button size="sm" variant="outline" data-filter="all" aria-pressed="true">{t('search.filterAll')}</Button>
+          <Button size="sm" variant="outline" data-filter="post" aria-pressed="false">{t('search.filterPosts')}</Button>
+          {aurora.projects && <Button size="sm" variant="outline" data-filter="project" aria-pressed="false">{t('search.filterProjects')}</Button>}
+          <Button size="sm" variant="outline" data-filter="page" aria-pressed="false">{t('search.filterPages')}</Button>
+        </div>
+      </div>
+      <ol id="search-results" class="grid gap-4 md:grid-cols-2"></ol>
+    </div>
+  </Section>
+
+  {/* Before anything is typed (and when nothing is found): the topics. */}
+  {(postTags.length > 0 || projectTags.length > 0) && (
+    <Section tone="secondary" data-search-browse>
+      <SectionHead icon="tags" badge={t('search.topicsBadge')} title={t('search.topicsTitle')} lead={t('search.topicsLead')} />
+      <div class="flex flex-col items-center gap-6">
+        {postTags.length > 0 && (
+          <div class="flex flex-col items-center gap-3">
+            <p class="text-xs font-semibold tracking-[0.1em] text-foreground-muted uppercase">{t('search.filterPosts')}</p>
+            <ul class="flex flex-wrap justify-center gap-2" data-no-reveal>
+              {postTags.map((tag) => <li><Button href={getPostTagUrl(tag.slug, locale)} size="sm" variant="outline">{tag.name}</Button></li>)}
+            </ul>
+          </div>
+        )}
+        {projectTags.length > 0 && (
+          <div class="flex flex-col items-center gap-3">
+            <p class="text-xs font-semibold tracking-[0.1em] text-foreground-muted uppercase">{t('search.filterProjects')}</p>
+            <ul class="flex flex-wrap justify-center gap-2" data-no-reveal>
+              {projectTags.map((tag) => <li><Button href={getTagUrl(tag.slug, locale)} size="sm" variant="outline">{tag.name}</Button></li>)}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Section>
+  )}
+</LandingLayout>
+
+<script>
+  type PagefindResult = {
+    url: string;
+    excerpt: string;
+    meta: { title?: string };
+  };
+  type Pagefind = {
+    debouncedSearch: (q: string) => Promise<{ results: { data: () => Promise<PagefindResult> }[] } | null>;
+  };
+
+  let pagefind: Pagefind | null = null;
+
+  async function loadPagefind(): Promise<Pagefind | null> {
+    if (pagefind) return pagefind;
+    try {
+      const url = '/pagefind/pagefind.js';
+      pagefind = (await import(/* @vite-ignore */ url)) as Pagefind;
+      return pagefind;
+    } catch {
+      return null;
+    }
+  }
+
+  function initSearch() {
+    const form = document.getElementById('search-form') as HTMLFormElement | null;
+    const input = document.getElementById('search-query') as HTMLInputElement | null;
+    const status = document.getElementById('search-status');
+    const list = document.getElementById('search-results');
+    if (!form || !input || !status || !list || form.dataset.searchInit) return;
+    form.dataset.searchInit = 'true';
+
+    const msg = JSON.parse(form.dataset.messages ?? '{}') as Record<string, string>;
+    const fill = (text: string, vars: Record<string, string | number>) =>
+      text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+
+    const section = document.getElementById('search-results-section');
+    const filters = document.getElementById('search-filters');
+    const browse = document.querySelectorAll<HTMLElement>('[data-search-browse]');
+    const typeOf = (url: string) => {
+      const path = new URL(url, location.href).pathname;
+      if (msg.projectsPath && path.startsWith(msg.projectsPath) && path !== msg.projectsPath) return 'project';
+      if (path.startsWith(msg.blogPath) && path !== msg.blogPath) return 'post';
+      return 'page';
+    };
+    let filter = 'all';
+    const applyFilter = () => {
+      list!.querySelectorAll<HTMLElement>('li[data-type]').forEach((li) => {
+        li.hidden = filter !== 'all' && li.dataset.type !== filter;
+      });
+      filters?.querySelectorAll<HTMLElement>('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === filter)));
+    };
+    filters?.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-filter]');
+      if (!b) return;
+      filter = b.dataset.filter ?? 'all';
+      applyFilter();
+    });
+    const show = (results: boolean, found: boolean) => {
+      section!.hidden = !results;
+      // Nothing found: the topics come back under this section, which then
+      // takes the page's own background, so the zebra keeps taking turns,
+      // and its line is centred.
+      section!.classList.toggle('rk-section--alt', found);
+      section!.classList.toggle('bg-[var(--rk-alt)]', found);
+      section!.classList.toggle('bg-transparent', !found);
+      status!.classList.toggle('w-full', !found);
+      status!.classList.toggle('text-center', !found);
+      if (filters) filters.hidden = !found;
+      browse.forEach((el) => (el.hidden = results && found));
+    };
+
+    let runId = 0;
+
+    async function run(query: string) {
+      const id = ++runId;
+      const url = new URL(location.href);
+      if (query) url.searchParams.set('q', query);
+      else url.searchParams.delete('q');
+      history.replaceState(history.state, '', url);
+
+      list!.replaceChildren();
+      if (!query.trim()) {
+        status!.textContent = '';
+        show(false, true);
+        return;
+      }
+
+      const pf = await loadPagefind();
+      if (!pf) {
+        status!.textContent = msg.unavailable;
+        show(true, false);
+        return;
+      }
+
+      const search = await pf.debouncedSearch(query);
+      if (!search || id !== runId) return; // superseded by a newer query
+      const results = await Promise.all(search.results.slice(0, 30).map((r) => r.data()));
+      if (id !== runId) return;
+
+      const count = search.results.length;
+      status!.textContent = count
+        ? fill(count === 1 ? msg.resultOne : msg.resultMany, { count, query })
+        : fill(msg.noResults, { query });
+      show(true, count > 0);
+
+      const labels: Record<string, string> = { post: msg.typePost, project: msg.typeProject, page: msg.typePage };
+      for (const result of results) {
+        const type = typeOf(result.url);
+        const li = document.createElement('li');
+        li.dataset.type = type;
+        const a = document.createElement('a');
+        a.href = result.url;
+        a.className = 'search-hit rk-glass';
+        a.setAttribute('data-spot', '');
+        const tag = document.createElement('span');
+        tag.className = 'search-hit__type';
+        tag.textContent = labels[type];
+        const title = document.createElement('span');
+        title.className = 'search-hit__title';
+        title.textContent = result.meta.title ?? result.url;
+        const p = document.createElement('span');
+        p.className = 'search-hit__excerpt';
+        // Pagefind excerpts are HTML-escaped page text with <mark> highlights.
+        p.innerHTML = result.excerpt;
+        a.append(tag, title, p);
+        li.append(a);
+        list!.append(li);
+      }
+      applyFilter();
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(input.value);
+    });
+    input.addEventListener('input', () => run(input.value));
+
+    const initial = new URL(location.href).searchParams.get('q');
+    if (initial) {
+      input.value = initial;
+      run(initial);
+    }
+  }
+
+  initSearch();
+  // Re-run if a project adds <ClientRouter /> back (guarded against double init).
+  document.addEventListener('astro:after-swap', initSearch);
+</script>
+
+<style>
+  /* The search field in the hero: the brand's 900 with a soft edge in the
+     site's colour (its 400 at 60%, as the table of contents in dark mode),
+     brighter when it has focus. The placeholder is a step lighter than the
+     muted grey, so it keeps 4.5:1 on the 900. The hero is dark in both
+     modes, so the text typed in it is light in both, and so is the
+     browser's own clear button (color-scheme). */
+  #search-form :global(#search-query) {
+    color-scheme: dark;
+    background-color: var(--brand-900);
+    color: oklch(97% 0.01 var(--rk-hue));
+    border-color: color-mix(in oklch, var(--brand-400) 60%, transparent);
+  }
+  #search-form :global(#search-query:focus) {
+    border-color: var(--brand-400);
+  }
+  #search-form :global(#search-query::placeholder) {
+    color: var(--color-foreground-secondary);
+  }
+  /* A result: a card as the others (data-spot gives its edge), with what
+     it is in a small pill, the title and the matching text. */
+  :global(.search-hit) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+    padding: 20px 22px;
+    border: 1px solid var(--color-card-border);
+    border-radius: 18px;
+    background: var(--color-card);
+    color: inherit;
+    text-decoration: none;
+  }
+  :global(.search-hit:focus-visible) {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+  :global(.search-hit__type) {
+    align-self: flex-start;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: color-mix(in oklch, var(--brand-500) 14%, transparent);
+    color: var(--brand-700);
+  }
+  :global(.dark .search-hit__type) {
+    color: var(--brand-200);
+  }
+  :global(.search-hit__title) {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--color-foreground);
+  }
+  :global(.search-hit__excerpt) {
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--color-foreground-secondary);
+  }
+  :global(.search-hit__excerpt mark) {
+    background: color-mix(in oklch, var(--brand-500) 22%, transparent);
+    color: var(--color-foreground);
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  /* The filter in use: filled in the site's colour. */
+  #search-filters :global([aria-pressed='true']) {
+    background-color: var(--brand-600);
+    border-color: var(--brand-600);
+    color: #fff;
+  }
+</style>

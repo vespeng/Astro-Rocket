@@ -1,0 +1,77 @@
+---
+/**
+ * ClosingBand
+ *
+ * The last section before the footer, as Astro Rocket 2.7's: the brand's
+ * bright 500 into its 900, top to bottom, with a grid of fine light lines
+ * that fades out towards the edges. Whatever goes
+ * in the slot reads white on it: the band remaps the --color-* tokens the
+ * way .invert-section does (styles/global.css), so the components inside
+ * need no changes. A section in the slot drops its own background.
+ *
+ * Contrast: the 500 starts a little above the band (-16%), as in 2.7, so
+ * the line under the heading, on the lighter upper half, keeps 4.5:1.
+ */
+interface Props {
+  class?: string;
+}
+const { class: cls } = Astro.props;
+---
+
+<div class:list={['fx-band', cls]}>
+  <div class="fx-band__grid" aria-hidden="true"></div>
+  <div class="fx-band__content">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .fx-band {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--color-foreground);
+    background: linear-gradient(180deg, var(--brand-500) -16%, var(--brand-900) 100%);
+
+    --band-muted: oklch(88% 0.04 var(--rk-hue));
+    --color-background: var(--brand-900);
+    --color-foreground: #fff;
+    --color-foreground-secondary: oklch(93% 0.025 var(--rk-hue));
+    --color-foreground-muted: var(--band-muted);
+    --color-foreground-subtle: var(--band-muted);
+    --color-border: rgb(255 255 255 / 0.16);
+    --color-border-strong: rgb(255 255 255 / 0.3);
+    --color-card: oklch(18% 0.08 var(--rk-hue) / 0.55);
+    --color-card-border: rgb(255 255 255 / 0.16);
+    --color-secondary: rgb(255 255 255 / 0.1);
+    --color-secondary-foreground: #fff;
+    --color-secondary-hover: rgb(255 255 255 / 0.18);
+    --color-muted: rgb(255 255 255 / 0.08);
+    --color-muted-foreground: var(--band-muted);
+    --color-ring: #fff;
+    /* The primary button is the hero's soft silver (theme.css). */
+    --color-primary: oklch(94% 0.012 var(--rk-hue));
+    --color-primary-hover: oklch(96.5% 0.01 var(--rk-hue));
+    --color-primary-foreground: oklch(16% 0.03 var(--rk-hue));
+  }
+  .fx-band__grid {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.09) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.09) 1px, transparent 1px);
+    background-size: 60px 60px;
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 45%, transparent 100%);
+    mask-image: radial-gradient(ellipse at center, #000 45%, transparent 100%);
+  }
+  /* The copy icon on the white npm button takes the brand colour. */
+  .fx-band__content :global([data-copy-icon]) {
+    color: var(--brand-700);
+  }
+  .fx-band__content :global(section) {
+    background: transparent;
+    border-color: transparent;
+  }
+</style>

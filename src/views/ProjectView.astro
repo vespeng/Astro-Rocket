@@ -1,0 +1,275 @@
+---
+/**
+ * A project's page, built as a blog post (BlogLayout): no hero, on the
+ * page's own background, so the screenshots never sit on the site's colour.
+ * Rendered by src/pages/projects/[...slug].astro and its localized twin.
+ *
+ * Top to bottom: the breadcrumbs and the gallery where a post has its cover
+ * (ProjectCarousel: the project's `gallery`, or its hero or cover picture;
+ * without any, the drawn cover, ProjectCover); the category · year, the
+ * title, the description, the facts and the buttons to the site and the
+ * code; the write-up with its table of contents beside it (above it on a phone), back to the projects, more
+ * projects, and the closing band. Copy is under
+ * `projectsPage` in the translations.
+ */
+import type { ImageMetadata } from 'astro';
+import { render } from 'astro:content';
+import LandingLayout from '@/layouts/LandingLayout.astro';
+import RocketProjectCard from '@/components/site/RocketProjectCard.astro';
+import Button from '@/components/ui/form/Button/Button.astro';
+import ProjectCover from '@/components/fx/ProjectCover.astro';
+import ProjectCarousel from '@/components/site/ProjectCarousel.astro';
+import type { GallerySlide } from '@/lib/gallery';
+import PostToc from '@/components/fx/PostToc.astro';
+import ClosingCta from '@/components/fx/ClosingCta.astro';
+import Section from '@/components/site/Section.astro';
+import SectionHead from '@/components/site/SectionHead.astro';
+import Breadcrumbs from '@/components/seo/Breadcrumbs.astro';
+import { getProjectLocale, getProjects, projectIcon, type Project } from '@/lib/projects';
+import { localizePath, localizeRoute, useTranslations, type Locale } from '@/i18n';
+
+interface Props {
+  project: Project;
+}
+
+const { project } = Astro.props;
+const { data } = project;
+const locale = getProjectLocale(project) as Locale;
+const t = useTranslations(locale);
+const k = (key: string) => t(`projectsPage.${key}` as never);
+const { Content, headings } = await render(project);
+
+// More projects: the three that follow this one in the list, from the start
+// again at the end. Three in a row; with fewer, the cards keep that size and
+// sit in the middle.
+const all = await getProjects(locale);
+const at = all.findIndex((p) => p.id === project.id);
+const more = [1, 2, 3].map((n) => all[(at + n) % all.length]).filter((p, i, list) => p.id !== project.id && list.indexOf(p) === i);
+
+const facts = [
+  data.client && { label: k('client'), value: data.client },
+  { label: k('year'), value: String(data.year) },
+  data.services.length > 0 && { label: k('services'), value: data.services.join(', ') },
+].filter(Boolean) as { label: string; value: string }[];
+
+// The split hero's gallery: the project's `gallery`, or else its hero or
+// cover picture as one slide. Without any, the cover the theme draws.
+// `gallery` can be missing although the schema defaults it: Astro clears its
+// content cache only when src/content.config.ts changes, not when the schema
+// in src/config/collections.ts does, so an entry cached before the field
+// existed (on a host that keeps the cache, such as Vercel) comes without it.
+const picture = data.hero ?? data.cover;
+const gallery: GallerySlide[] = data.gallery ?? [];
+const slides: GallerySlide[] =
+  gallery.length > 0 ? gallery : picture ? [{ src: picture, alt: data.coverAlt ?? data.title }] : [];
+const firstPicture = slides.find((s) => 'src' in s) as { src: ImageMetadata } | undefined;
+
+const projectsHref = localizeRoute('projects', locale);
+const breadcrumbs = [
+  { label: t('nav.home'), href: localizePath('/', locale) },
+  { label: k('title'), href: projectsHref },
+  { label: data.title },
+];
+---
+
+<LandingLayout hero={false} title={data.title} description={data.description} image={(data.cover ?? firstPicture?.src)?.src} imageAlt={data.coverAlt}>
+  {/* As a blog post (BlogLayout): no hero, on the page's own background.
+      The breadcrumbs and the gallery in the cover's place, then the category
+      and year, the title, the description, the facts and the buttons, then
+      the write-up with its table of contents. */}
+  <div class="rk-read">
+    <div class="post-top mx-auto max-w-6xl px-6" data-post-intro>
+      <Breadcrumbs items={breadcrumbs} class="mb-6" />
+      {
+        slides.length > 0 ? (
+          <ProjectCarousel slides={slides} label={k('gallery.label').replace('{title}', data.title)} />
+        ) : (
+          <ProjectCover tone={data.tone} label={data.title} icon={projectIcon(project)} sizes="(max-width: 1200px) 100vw, 1152px" grid class="post-cover" />
+        )
+      }
+    </div>
+
+    <header class="mx-auto max-w-6xl px-6 pt-10" data-post-intro>
+      <p class="text-foreground-muted font-mono text-xs font-semibold tracking-[0.12em] uppercase">
+        {k(`categories.${data.category}`)} · {data.year}
+      </p>
+      <h1 id="pv-title" class="font-display text-foreground mt-3 max-w-4xl text-4xl leading-[1.05] font-bold tracking-[-0.03em] text-balance md:text-6xl">{data.title}</h1>
+      <p class="text-foreground-secondary mt-5 max-w-2xl text-lg">{data.description}</p>
+      <dl class="pv-facts" aria-label={k('facts')}>
+        {
+          facts.map((f) => (
+            <div>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+      {
+        (data.url || data.repo) && (
+          <div class="post-buttons pv-links">
+            {data.url && (
+              <Button href={data.url} target="_blank" trailingIcon="arrow-up-right">
+                {data.urlLabel ?? k('visit')}
+              </Button>
+            )}
+            {data.repo && (
+              <Button href={data.repo} target="_blank" variant="secondary" leadingIcon="github">
+                {k('code')}
+              </Button>
+            )}
+          </div>
+        )
+      }
+    </header>
+
+    <div class="mx-auto max-w-6xl px-6 py-12">
+      <article aria-labelledby="pv-title">
+        <div class="post-grid">
+          <div class="post-toc-inline"><PostToc headings={headings} variant="inline" /></div>
+          <div class="min-w-0">
+            <div
+              data-pagefind-body
+              class="prose prose-lg prose-headings:font-display prose-headings:font-bold prose-a:text-brand-600 hover:prose-a:text-brand-500 dark:prose-invert dark:prose-a:text-brand-400 dark:hover:prose-a:text-brand-300 max-w-none"
+            >
+              <Content />
+            </div>
+            <div class="pv-back">
+              <Button href={projectsHref} variant="outline" leadingIcon="arrow-left">
+                {k('back')}
+              </Button>
+            </div>
+          </div>
+          <aside class="post-toc-aside"><PostToc headings={headings} variant="aside" /></aside>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  {
+    more.length > 0 && (
+      <Section aria-labelledby="pv-more">
+        <SectionHead id="pv-more" title={k('more')} />
+        <ul class="flex flex-wrap justify-center gap-6" role="list">
+          {more.map((p) => (
+            <li class="w-full md:w-[calc((100%-3rem)/3)]">
+              <RocketProjectCard project={p} />
+            </li>
+          ))}
+        </ul>
+      </Section>
+    )
+  }
+
+  <ClosingCta
+    eyebrow={k('cta.badge')}
+    title={k('closing.heading')}
+    lead={k('closing.lead')}
+    primary={{ label: k('cta.primary'), href: localizeRoute('contact', locale) }}
+    secondary={{ label: k('allProjects'), href: projectsHref }}
+  />
+</LandingLayout>
+
+<style>
+  /* The reading veil, as on a blog post (BlogLayout). */
+  :global(html.dark:has(.fx-light)) .rk-read {
+    position: relative;
+    background-color: var(--background);
+  }
+  :global(html.dark:has(.fx-light)) .rk-read::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 240px;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--background);
+  }
+  :global(html:not(.dark)) .rk-read {
+    position: relative;
+    background-color: var(--background);
+  }
+  .post-top {
+    padding-top: 40px;
+  }
+  :global(.post-cover) {
+    height: clamp(220px, 34vw, 400px);
+    border: 1px solid var(--color-card-border);
+    border-radius: 22px;
+  }
+  .post-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 56px;
+    align-items: start;
+  }
+  .post-toc-aside {
+    align-self: stretch;
+  }
+  .post-toc-inline {
+    display: none;
+  }
+
+  /* The facts under the description, in one row. */
+  /* The facts stay side by side on every screen; a long one, such as a list
+     of services, wraps within its own column. */
+  .pv-facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 12px 40px;
+    margin: 36px 0 0;
+  }
+  .pv-facts > div {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .pv-facts dt {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-foreground-muted);
+  }
+  .pv-facts dd {
+    margin: 4px 0 0;
+    font-weight: 600;
+    color: var(--color-foreground);
+  }
+  .pv-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 12px;
+    margin-top: 32px;
+  }
+  /* From 640px the two buttons are one size: two equal columns, each as
+     wide as the wider button. */
+  @media (min-width: 640px) {
+    .pv-links {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      width: max-content;
+    }
+  }
+  .pv-back {
+    margin-top: 48px;
+    padding-top: 32px;
+    border-top: var(--rk-divider);
+  }
+  @media (max-width: 1100px) {
+    .post-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+    .post-toc-aside {
+      display: none;
+    }
+    .post-toc-inline {
+      display: block;
+    }
+  }
+</style>
